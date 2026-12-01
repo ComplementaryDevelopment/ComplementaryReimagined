@@ -1,3 +1,7 @@
+#if COLORED_LIGHTING_INTERNAL > 0
+    #include "/lib/colors/specialBlocklightColors.glsl"
+#endif
+
 vec3 GetHeldLighting(vec3 playerPos, vec3 color, float emission) {
     float heldLight = heldBlockLightValue; float heldLight2 = heldBlockLightValue2;
 

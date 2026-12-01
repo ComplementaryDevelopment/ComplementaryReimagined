@@ -127,9 +127,10 @@
     8392 - 32767                                      unused
     Bit 15 (32768)                                    Colorwheel geometry flag, the ID is stored in the lower 15 bits
     */
+    #if defined SHADOW && defined VERTEX_SHADER
     int GetVoxelIDs(int mat) {
         /* These return IDs must be consistent across the following files:
-        "lightVoxelization.glsl", "blocklightColors.glsl", "item.properties"
+        "lightVoxelization.glsl", "specialBlocklightColors.glsl", "item.properties"
         The order of if-checks or block IDs don't matter. The returning IDs matter. */
 
         #define ALWAYS_DO_IPBR_LIGHTS
@@ -400,6 +401,7 @@
 
         return 1; // Standard Block
     }
+    #endif
 
     #if defined SHADOW && defined VERTEX_SHADER
         void UpdateVoxelMap(int mat) {
