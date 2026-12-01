@@ -33,6 +33,8 @@ layout (local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 	shared vec4 sharedLight[10][10][10];
 #endif
 
+#include "/lib/colors/specialBlocklightColors.glsl"
+
 //Common Variables//
 writeonly uniform image3D floodfill_img;
 writeonly uniform image3D floodfill_img_copy;
