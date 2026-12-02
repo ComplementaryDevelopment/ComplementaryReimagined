@@ -207,7 +207,7 @@ void main() {
 
     float smoothnessD = 0.0, materialMask = 0.0;
 
-    #if (!defined POM || !defined POM_ALLOW_CUTOUT) && (MC_VERSION < 260300 || !defined DO_PIXELATION_EFFECTS)
+    #if !defined GBUFFERS_TERRAIN_SOLID && (!defined POM || !defined POM_ALLOW_CUTOUT) && (MC_VERSION < 260300 || !defined DO_PIXELATION_EFFECTS)
         // 6WIR4HT23
         if (color.a <= 0.00001) discard;
     #endif

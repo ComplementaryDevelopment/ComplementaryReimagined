@@ -73,14 +73,22 @@ vec4 GetReflection(inout vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerP
             // Ray Marching
             vec3 start = viewPos + normalMR * (lViewPos * 0.025 * (1.0 - fresnel) + 0.05);
             #if defined GBUFFERS_WATER && (WATER_STYLE >= 2 || defined CUSTOM_PBR)
-                vec3 vector = normalize(reflect(nViewPos, normalMR)); // Not using nViewPosR because normalMR changed
+                vec3 rayDir = normalize(reflect(nViewPos, normalMR)); // Not using nViewPosR because normalMR changed
             #else
-                vec3 vector = nViewPosR;
+                vec3 rayDir = nViewPosR;
             #endif
-            vector *= 0.5;
-            vec3 vectorBase = vector;
-            vec3 viewPosRT = viewPos + vector;
-            vec3 tvector = vector;
+            float stepLen = 0.5;
+            float tLen = 0.5;
+            vec3 viewPosRT = viewPos + rayDir * stepLen;
+
+            vec4 clipStart = gbufferProjection * vec4(start, 1.0);
+            vec4 clipDir = gbufferProjection * vec4(rayDir, 0.0);
+            vec4 clipPosRT = gbufferProjection * vec4(viewPosRT, 1.0);
+            vec4 iProjDiag = vec4(gbufferProjectionInverse[0].x,
+                                  gbufferProjectionInverse[1].y,
+                                  gbufferProjectionInverse[2].zw);
+            vec4 iProj3 = gbufferProjectionInverse[3];
+            float ditherScale = 0.95 + 0.1 * dither;
 
             #if WORLD_SPACE_REFLECTIONS_INTERNAL == -1
                 int sampleCount = 30;
@@ -91,17 +99,17 @@ vec4 GetReflection(inout vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerP
             #endif
 
             int sr = 0;
-            float dist = 0.0;
             vec3 refPos = vec3(0.0);
             vec3 rfragpos = vec3(0.0);
-            float err = 9999999.0;
+            float errSq = 1e14;
             float sampleDepth = 1.0;
             for (int i = 0; i < sampleCount; i++) {
-                refPos = nvec3(gbufferProjection * vec4(viewPosRT, 1.0)) * 0.5 + 0.5;
+                refPos = nvec3(clipPosRT) * 0.5 + 0.5;
                 if (abs(refPos.x - 0.5) > rEdge.x || abs(refPos.y - 0.5) > rEdge.y) break;
 
                 sampleDepth = texture2D(depthtex, refPos.xy).r;
-                rfragpos = nvec3(gbufferProjectionInverse * vec4(vec3(refPos.xy, sampleDepth) * 2.0 - 1.0, 1.0));
+                vec3 p3 = vec3(refPos.xy, sampleDepth) * 2.0 - 1.0;
+                rfragpos = nvec3(iProjDiag * p3.xyzz + iProj3);
 
                 #if defined GBUFFERS_WATER && (defined DISTANT_HORIZONS || defined VOXY)
                     if (sampleDepth >= 1.0) {
@@ -120,32 +128,35 @@ vec4 GetReflection(inout vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerP
                     }
                 #endif
 
-                dist = length(start - rfragpos);
-
-                err = length(viewPosRT - rfragpos);
-                if (err * 0.33333 < length(vector)) {
+                vec3 errVec = viewPosRT - rfragpos;
+                errSq = dot(errVec, errVec);
+                float errThreshold = stepLen * 3.00003;
+                if (errSq < errThreshold * errThreshold) {
                     sr++;
                     if (sr >= refinementCount) break;
-                    tvector -= vector;
-                    vector *= 0.1;
+                    tLen -= stepLen;
+                    stepLen *= 0.1;
                 }
-                vector *= 2.0;
-                tvector += vector * (0.95 + 0.1 * dither);
-                viewPosRT = start + tvector;
+                stepLen *= 2.0;
+                tLen += stepLen * ditherScale;
+                viewPosRT = start + rayDir * tLen;
+                clipPosRT = clipStart + clipDir * tLen;
             }
 
+            float err = sqrt(errSq);
+            float dist = length(start - rfragpos);
             float lViewPosRT = length(rfragpos);
             refPos.z = sampleDepth;
 
             #ifdef COMPOSITE
                 bool possibleReflection = true;
             #else
-                vec3 viewRefPos = ScreenToView(refPos);
-                // #ifdef VOXY
-                //     vec3 viewRefPosVx = ScreenToViewVoxy(refPos);
-                //     if (length(viewRefPos) < length(viewRefPosVx)) viewRefPos = viewRefPosVx;
-                // #endif
-                bool possibleReflection = dot(normalize(viewRefPos - start), geoNormal) > 0.0;
+                #if !defined DISTANT_HORIZONS && !defined VOXY
+                    vec3 viewRefPos = rfragpos;
+                #else
+                    vec3 viewRefPos = ScreenToView(refPos);
+                #endif
+                bool possibleReflection = dot(viewRefPos - start, geoNormal) > 0.0;
             #endif
 
             #ifdef VOXY_PATCH

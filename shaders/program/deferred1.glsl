@@ -251,15 +251,17 @@ void main() {
 
     if (z0 < 1.0) {
         #ifdef DISTANT_LIGHT_BOKEH
-            int dlbo = 1;
-            vec3 dlbColor = color.rgb;
-            dlbColor += texelFetch(colortex0, texelCoord + ivec2( 0, dlbo), 0).rgb;
-            dlbColor += texelFetch(colortex0, texelCoord + ivec2( 0,-dlbo), 0).rgb;
-            dlbColor += texelFetch(colortex0, texelCoord + ivec2( dlbo, 0), 0).rgb;
-            dlbColor += texelFetch(colortex0, texelCoord + ivec2(-dlbo, 0), 0).rgb;
-            dlbColor = max(color.rgb, dlbColor * 0.2);
             float dlbMix = GetDistantLightBokehMix(lViewPos);
-            color.rgb = mix(color.rgb, dlbColor, dlbMix);
+            if (dlbMix > 0.0) {
+                int dlbo = 1;
+                vec3 dlbColor = color.rgb;
+                dlbColor += texelFetch(colortex0, texelCoord + ivec2( 0, dlbo), 0).rgb;
+                dlbColor += texelFetch(colortex0, texelCoord + ivec2( 0,-dlbo), 0).rgb;
+                dlbColor += texelFetch(colortex0, texelCoord + ivec2( dlbo, 0), 0).rgb;
+                dlbColor += texelFetch(colortex0, texelCoord + ivec2(-dlbo, 0), 0).rgb;
+                dlbColor = max(color.rgb, dlbColor * 0.2);
+                color.rgb = mix(color.rgb, dlbColor, dlbMix);
+            }
         #endif
 
         #if SSAO_QUALI > 0 || defined WORLD_OUTLINE

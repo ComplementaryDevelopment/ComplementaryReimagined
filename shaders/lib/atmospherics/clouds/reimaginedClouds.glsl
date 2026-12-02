@@ -39,6 +39,9 @@ vec4 GetVolumetricClouds(int cloudAltitude, float distanceThreshold, inout float
           minPlaneDistance = max(minPlaneDistance, 0.0);
     float maxPlaneDistance = max(lowerPlaneDistance, higherPlaneDistance);
     if (maxPlaneDistance < 0.0) return vec4(0.0);
+    if (minPlaneDistance > lViewPosM && skyFade < 0.7) return vec4(0.0);
+    float nPlayerPosXZLen = length(nPlayerPos.xz);
+    if (minPlaneDistance * nPlayerPosXZLen > distanceThreshold) return vec4(0.0);
     float planeDistanceDif = maxPlaneDistance - minPlaneDistance;
 
     float aboveClouds = clamp01((cameraPos.y - lowerPlaneAltitude) * 0.05);
@@ -62,14 +65,16 @@ vec4 GetVolumetricClouds(int cloudAltitude, float distanceThreshold, inout float
         sampleCount = min(sampleCount, 30); //BFARC
     #endif
 
+    float tXZ = minPlaneDistance + dither * stepMult;
     for (int i = 0; i < sampleCount; i++) {
         tracePos += traceAdd;
+        tXZ += stepMult;
 
+        float lTracePosXZ = tXZ * nPlayerPosXZLen;
+        if (lTracePosXZ > distanceThreshold) break;
         vec3 cloudPlayerPos = tracePos - cameraPos;
         float lTracePos = length(cloudPlayerPos);
-        float lTracePosXZ = length(cloudPlayerPos.xz);
         float cloudMult = 1.0;
-        if (lTracePosXZ > distanceThreshold) break;
         if (lTracePos > lViewPosM) {
             if (skyFade < 0.7) break;
             else cloudMult = skyMult0;

@@ -2645,7 +2645,7 @@ if (mat < 11024) {
                                 if (mat < 10956) { // Snow: Layers 1 to 7
                                     #include "/lib/materials/specificMaterials/terrain/snow.glsl"
 
-                                    #if defined GBUFFERS_TERRAIN && defined TAA && defined FLICKERING_FIX
+                                    #if defined GBUFFERS_TERRAIN && !defined GBUFFERS_TERRAIN_SOLID && defined TAA && defined FLICKERING_FIX
                                         float snowFadeOut = 0.0;
                                         snowFadeOut = clamp01((playerPos.y + 1.0) * 0.25);
 

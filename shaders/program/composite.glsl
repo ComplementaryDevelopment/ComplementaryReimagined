@@ -17,7 +17,10 @@ in vec3 sunVec;
 #endif
 
 //Pipeline Constants//
-const bool colortex5MipmapEnabled = true;
+// same check as PBR_REFLECTIONS / WSR but using raw options for Optifine to understand:
+#if (BLOCK_REFLECT_QUALITY >= 2 && RP_MODE >= 1) || (WATER_REFLECT_QUALITY > 0 && WORLD_SPACE_REFLECTIONS > 0)
+    const bool colortex5MipmapEnabled = true;
+#endif
 
 //Common Variables//
 vec3 upVec = normalize(gbufferModelView[1].xyz);
