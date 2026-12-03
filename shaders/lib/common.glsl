@@ -783,10 +783,14 @@
 
     #if IRIS_VERSION >= 10800
         ivec3 cameraPositionBestInt = cameraPositionInt;
+        ivec3 previousCameraPositionBestInt = previousCameraPositionInt;
         vec3 cameraPositionBestFract = cameraPositionFract;
         vec3 previousCameraPositionBestFract = previousCameraPositionFract;
     #else
+        // Iris shifts cameraPosition to keep it near the origin, so we add up the movement per frame instead
+        #define ACT_TRACK_CAMERA_DELTA
         ivec3 cameraPositionBestInt = ivec3(floor(cameraPosition));
+        ivec3 previousCameraPositionBestInt = ivec3(floor(previousCameraPosition));
         vec3 cameraPositionBestFract = fract(cameraPosition);
         vec3 previousCameraPositionBestFract = fract(previousCameraPosition);
     #endif

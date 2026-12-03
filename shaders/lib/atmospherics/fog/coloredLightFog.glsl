@@ -8,16 +8,14 @@ vec3 GetColoredLightFog(vec3 nPlayerPos, vec3 translucentMult, float lViewPos, f
     vec3 traceAdd = nPlayerPos * stepMult;
     vec3 tracePos = traceAdd * dither;
 
+    ivec3 storageOffset = GetCurrentLightStorageOffset();
+    int flagLayer = int(framemod2) == 0 ? 1 : 0;
+    bool lastSampleDark = false;
+
     for (int i = 0; i < sampleCount; i++) {
         float lTracePos = length(tracePos);
         if (lTracePos > lViewPos1) break;
         if (any(greaterThan(abs(tracePos * 2.0), vec3(voxelVolumeSize)))) break;
-
-        vec3 voxelPos = SceneToVoxel(tracePos);
-        voxelPos = clamp01(voxelPos / vec3(voxelVolumeSize));
-
-        vec4 lightVolume = GetLightVolume(voxelPos);
-        vec3 lightSample = lightVolume.rgb;
 
         float lTracePosM = length(
             vec3(
@@ -32,7 +30,26 @@ vec3 GetColoredLightFog(vec3 nPlayerPos, vec3 translucentMult, float lViewPos, f
                 tracePos.z
             )
         );
-        lightSample *= max0(1.0 - lTracePosM / maxDist);
+        float distanceWeight = 1.0 - lTracePosM / maxDist;
+        if (distanceWeight <= 0.0) break;
+
+        vec3 voxelPos = SceneToVoxel(tracePos);
+        voxelPos = clamp01(voxelPos / vec3(voxelVolumeSize));
+
+        if (lastSampleDark) {
+            ivec3 sampleVoxel = min(ivec3(voxelPos * vec3(voxelVolumeSize)), voxelVolumeSize - 1);
+            ivec3 storageBrick = VoxelToLightStorage(sampleVoxel, storageOffset) >> 3;
+            if ((texelFetch(actBrick_sampler, GetBrickFlagTexel(storageBrick, flagLayer), 0).r & actFlagAnyLight) == 0u) {
+                tracePos += traceAdd;
+                continue;
+            }
+        }
+
+        vec4 lightVolume = GetLightVolume(voxelPos);
+        vec3 lightSample = lightVolume.rgb;
+        lastSampleDark = lightSample == vec3(0.0);
+
+        lightSample *= distanceWeight;
         lightSample *= pow2(min1(lTracePos * 0.03125));
 
         if (lTracePos > lViewPos) {

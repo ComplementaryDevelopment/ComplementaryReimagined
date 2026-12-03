@@ -1,10 +1,36 @@
 #ifndef INCLUDE_VOXELIZATION
     #define INCLUDE_VOXELIZATION
 
+    #extension GL_ARB_shader_bit_encoding : enable
+
     #if COLORED_LIGHTING_INTERNAL <= 512
         const ivec3 voxelVolumeSize = ivec3(COLORED_LIGHTING_INTERNAL, COLORED_LIGHTING_INTERNAL * 0.5, COLORED_LIGHTING_INTERNAL);
     #else
         const ivec3 voxelVolumeSize = ivec3(COLORED_LIGHTING_INTERNAL, 512 * 0.5, COLORED_LIGHTING_INTERNAL);
+    #endif
+
+    const ivec3 brickGrid = voxelVolumeSize >> 3;
+    const uint volumeBrickCount = uint(brickGrid.x * brickGrid.y * brickGrid.z);
+    const int actLayerLightSource = 2;
+    const int actLayerState = 3;
+    const uint actFlagAnyLight = 1u;
+    const uint actFlagAnyChange = 2u;
+    const uint actFlagFaceShift = 2u;
+
+    ivec3 GetBrickFlagTexel(ivec3 storageBrick, int layer) {
+        return storageBrick + ivec3(0, 0, layer * brickGrid.z);
+    }
+
+    ivec3 PickBoxCorner(ivec3 lo, ivec3 hi, int i) {
+        return ivec3((i & 1) != 0 ? hi.x : lo.x, (i & 2) != 0 ? hi.y : lo.y, (i & 4) != 0 ? hi.z : lo.z);
+    }
+
+    #ifdef SHADOWCOMP
+        #define OPTIMIZATION_ACT_BEHIND_PLAYER
+        #define OPTIMIZATION_ACT_HALF_RATE_SPREADING
+        #if defined OPTIMIZATION_ACT_BEHIND_PLAYER && !defined COLORED_LIGHT_FOG
+            #define ACT_RETAIN_BEHIND_PLAYER
+        #endif
     #endif
 
     #ifdef COLORED_DYNAMIC_LIGHTING
@@ -18,6 +44,13 @@
 
     float effectiveACTdistance = min(float(COLORED_LIGHTING_INTERNAL), shadowDistance * 2.0);
 
+    // Must match voxelDistance in gbuffers_terrain.glsl!
+    #if WORLD_SPACE_REFLECTIONS_INTERNAL == -1
+        const float safeZoneDistance = 32.0;
+    #else
+        const float safeZoneDistance = 64.0;
+    #endif
+
     vec3 transform(mat4 m, vec3 pos) {
         return mat3(m) * pos + m[3].xyz;
     }
@@ -27,21 +60,103 @@
     }
 
     bool CheckInsideVoxelVolume(vec3 voxelPos) {
-        #ifndef SHADOW
+        #ifdef SHADOW
+            return all(greaterThanEqual(voxelPos, vec3(0.0))) && all(lessThan(voxelPos, vec3(voxelVolumeSize)));
+        #else
             voxelPos -= voxelVolumeSize / 2;
             voxelPos += sign(voxelPos) * 0.95;
             voxelPos += voxelVolumeSize / 2;
+            voxelPos /= vec3(voxelVolumeSize);
+            return clamp01(voxelPos) == voxelPos;
         #endif
-        voxelPos /= vec3(voxelVolumeSize);
-        return clamp01(voxelPos) == voxelPos;
     }
 
-    uint GetVoxelVolume(ivec3 pos) {
-        return texelFetch(voxel_sampler, pos, 0).x & 32767u;
+    const uint voxelMapLaneMask = 65535u;
+
+    ivec3 GetVoxelMapTexel(ivec3 pos) {
+        return ivec3(pos.x >> 1, pos.yz);
+    }
+
+    uint GetVoxelMapShift(ivec3 pos) {
+        return uint(pos.x & 1) << 4u;
+    }
+
+    // begin must clear a brick's voxels that changed before its parity comes back
+    const uint voxelStampBit = 16384u;
+
+    uint GetVoxelStamp() {
+        return int(framemod2) != 0 ? voxelStampBit : 0u;
     }
 
     uint GetVoxelVolumeRaw(ivec3 pos) {
-        return texelFetch(voxel_sampler, pos, 0).x;
+        uint lane = (texelFetch(voxel_sampler, GetVoxelMapTexel(pos), 0).x >> GetVoxelMapShift(pos)) & voxelMapLaneMask;
+        return (lane & voxelStampBit) == GetVoxelStamp() ? lane & ~voxelStampBit : 0u;
+    }
+
+    uint GetVoxelVolume(ivec3 pos) {
+        return GetVoxelVolumeRaw(pos) & 32767u;
+    }
+
+    #if defined SHADOW && defined VERTEX_SHADER
+        uint VoxelMapAtomicUpdate(ivec3 pos, uint value, bool keepMax) {
+            ivec3 texel = GetVoxelMapTexel(pos);
+            uint shift = GetVoxelMapShift(pos);
+            uint mask = voxelMapLaneMask << shift;
+            uint stamp = GetVoxelStamp();
+            uint old = imageLoad(voxel_img, texel).x;
+            while (true) {
+                uint lane = (old & mask) >> shift;
+                uint previous = (lane & voxelStampBit) == stamp ? lane & ~voxelStampBit : 0u;
+                uint updated = (keepMax ? max(previous, value) : value) | stamp;
+                if (updated == lane) return previous;
+                uint seen = imageAtomicCompSwap(voxel_img, texel, old, (old & ~mask) | (updated << shift));
+                if (seen == old) return previous;
+                old = seen;
+            }
+            return 0u;
+        }
+
+        uint VoxelMapAtomicExchange(ivec3 pos, uint value) {
+            return VoxelMapAtomicUpdate(pos, value, false);
+        }
+
+        uint VoxelMapAtomicMax(ivec3 pos, uint value) {
+            return VoxelMapAtomicUpdate(pos, value, true);
+        }
+    #endif
+
+    #if defined ACT_TRACK_CAMERA_DELTA || (defined SHADOW && defined VERTEX_SHADER) || defined SHADOWCOMP || defined ACT_VOXEL_CLEAR
+        #include "/lib/voxelization/actState.glsl"
+    #endif
+
+    ivec3 GetFloodfillCameraBlock() {
+        #ifdef ACT_TRACK_CAMERA_DELTA
+            return GetHistoryCameraBlock(0);
+        #else
+            return cameraPositionBestInt;
+        #endif
+    }
+
+    ivec3 GetLightStorageOffset(ivec3 cameraBlock) {
+        #if COLORED_LIGHTING_INTERNAL == 128 || COLORED_LIGHTING_INTERNAL == 256 || COLORED_LIGHTING_INTERNAL == 512 || COLORED_LIGHTING_INTERNAL == 1024
+            return (cameraBlock - voxelVolumeSize / 2) & (voxelVolumeSize - 1);
+        #else
+            return (cameraBlock - voxelVolumeSize / 2 + voxelVolumeSize * 1048576) % voxelVolumeSize;
+        #endif
+    }
+
+    ivec3 GetCurrentLightStorageOffset() {
+        return GetLightStorageOffset(GetFloodfillCameraBlock());
+    }
+
+    ivec3 VoxelToLightStorage(ivec3 voxelPos, ivec3 storageOffset) {
+        ivec3 storagePos = voxelPos + storageOffset;
+        return storagePos - voxelVolumeSize * ivec3(greaterThanEqual(storagePos, voxelVolumeSize));
+    }
+
+    ivec3 LightStorageToVoxel(ivec3 storagePos, ivec3 storageOffset) {
+        ivec3 voxelPos = storagePos - storageOffset;
+        return voxelPos + voxelVolumeSize * ivec3(lessThan(voxelPos, ivec3(0)));
     }
 
     vec4 GetComplexLightVolume(vec3 pos, sampler3D ff_sampler) {
@@ -53,14 +168,39 @@
             #endif
         #endif
 
+        ivec3 storageOffset = GetCurrentLightStorageOffset();
+
         #ifndef ACT_CORNER_LEAK_FIX
-            lightVolume = texture(ff_sampler, pos);
+            // Clamping here so the edge of the volume still acts like clamp to edge
+            const vec3 halfTexel = 0.5 / vec3(voxelVolumeSize);
+            vec3 uvw = fract(clamp(pos, halfTexel, 1.0 - halfTexel) + vec3(storageOffset) / vec3(voxelVolumeSize));
+            if (all(lessThanEqual(abs(uvw - 0.5), 0.5 - halfTexel))) {
+                lightVolume = texture(ff_sampler, uvw);
+            } else {
+                // The filter would blend across the wrap here, so we take two taps per seam axis instead
+                vec3 seam = vec3(greaterThan(abs(uvw - 0.5), 0.5 - halfTexel));
+                vec3 frac = fract(uvw * vec3(voxelVolumeSize) - 0.5);
+                vec3 lastTexel = mix(uvw, 1.0 - halfTexel, seam);
+                vec3 firstTexel = mix(uvw, halfTexel, seam);
+                for (int i = 0; i < 8; i++) {
+                    vec3 side = vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+                    if (any(greaterThan(side, seam))) continue;
+                    vec3 w = mix(vec3(1.0), mix(1.0 - frac, frac, side), seam);
+                    lightVolume += w.x * w.y * w.z * textureLod(ff_sampler, mix(lastTexel, firstTexel, side), 0.0);
+                }
+            }
         #else
             // Manual light filtering - Optimized by Gemini - I don't like AI either but my version was so much slower :(
             ivec3 posTX = ivec3(pos * voxelVolumeSize);
             vec3 texPos = pos * vec3(voxelVolumeSize) - 0.5;
             ivec3 base  = ivec3(floor(texPos));
             vec3 frac   = fract(texPos);
+
+            // If one filtered tap is zero then all 8 texels are zero, so we can leave early.
+            // Can't do this near the wrap since the tap would blend the wrong texels there
+            const vec3 halfTexel = 0.5 / vec3(voxelVolumeSize);
+            vec3 uvw = fract(clamp(pos, halfTexel, 1.0 - halfTexel) + vec3(storageOffset) / vec3(voxelVolumeSize));
+            if (all(lessThanEqual(abs(uvw - 0.5), 0.5 - halfTexel)) && textureLod(ff_sampler, uvw, 0.0) == vec4(0.0)) return vec4(0.0);
 
             vec3 w[2] = vec3[2](1.0 - frac, frac);
             float lightDivide = 0.0;
@@ -70,29 +210,45 @@
             bool airY = int(GetVoxelVolume(posTX + ivec3(0, base.y + 1 == posTX.y ? -1 : 1, 0))) == 0;
             bool airZ = int(GetVoxelVolume(posTX + ivec3(0, 0, base.z + 1 == posTX.z ? -1 : 1))) == 0;
 
+            // Converting this here because the mesa compiler cannot share this across the loop's branches
+            ivec3 voxelLo = clamp(base, ivec3(0), voxelVolumeSize - 1);
+            ivec3 voxelHi = clamp(base + 1, ivec3(0), voxelVolumeSize - 1);
+            ivec3 storageLo = VoxelToLightStorage(voxelLo, storageOffset);
+            ivec3 storageHi = VoxelToLightStorage(voxelHi, storageOffset);
+
+            bvec3 besideLo = notEqual(voxelLo, posTX);
+            bvec3 besideHi = notEqual(voxelHi, posTX);
+            bool reachXY = airX || airY;
+            bool reachYZ = airY || airZ;
+            bool reachXZ = airX || airZ;
+
             for (int z = 0; z <= 1; z++) {
                 for (int y = 0; y <= 1; y++) {
                     for (int x = 0; x <= 1; x++) {
-                        ivec3 p = clamp(base + ivec3(x, y, z), ivec3(0), voxelVolumeSize - 1);
-                        ivec3 d = abs(p - posTX);
-                        int dist = d.x + d.y + d.z;
+                        bool besideX = x == 0 ? besideLo.x : besideHi.x;
+                        bool besideY = y == 0 ? besideLo.y : besideHi.y;
+                        bool besideZ = z == 0 ? besideLo.z : besideHi.z;
 
                         // Light Leak Logic
-                        if (dist == 3) continue; // Skip corners
-                        if (dist == 2) {
-                            // Check if the two axial paths to this edge are blocked
-                            bool reachable = false;
-                            if (d.x > 0 && d.y > 0) reachable = (airX || airY);
-                            else if (d.y > 0 && d.z > 0) reachable = (airY || airZ);
-                            else if (d.x > 0 && d.z > 0) reachable = (airX || airZ);
-                            if (!reachable) continue;
-                        }
+                        if (besideX && besideY && besideZ) continue;
+                        if (besideX && besideY && !besideZ && !reachXY) continue;
+                        if (besideY && besideZ && !besideX && !reachYZ) continue;
+                        if (besideX && besideZ && !besideY && !reachXZ) continue;
 
-                        // Skip Solids
-                        if (int(GetVoxelVolume(p)) == 1) continue;
-
+                        ivec3 storagePos = ivec3(x == 0 ? storageLo.x : storageHi.x, y == 0 ? storageLo.y : storageHi.y, z == 0 ? storageLo.z : storageHi.z);
+                        vec4 cornerLight = texelFetch(ff_sampler, storagePos, 0);
                         float weight = w[x].x * w[y].y * w[z].z;
-                        lightVolume += weight * texelFetch(ff_sampler, p, 0);
+
+                        // The floodfill marks solid blocks with -0.0 in red.
+                        // With the fog off it doesn't write behind the player, so we read the voxel map instead
+                        #ifdef COLORED_LIGHT_FOG
+                            if (floatBitsToUint(cornerLight.r) == 0x80000000u) weight = 0.0;
+                        #else
+                            ivec3 p = ivec3(x == 0 ? voxelLo.x : voxelHi.x, y == 0 ? voxelLo.y : voxelHi.y, z == 0 ? voxelLo.z : voxelHi.z);
+                            if (GetVoxelVolume(p) == 1u) continue;
+                        #endif
+
+                        lightVolume += weight * cornerLight;
                         lightDivide += weight;
                     }
                 }
@@ -116,7 +272,7 @@
         return lightVolume;
     }
 
-    /* Value ranges of the voxel volume (r16ui). Keep them apart, shadowcomp.glsl and heldLighting.glsl rely on it:
+    /* Value ranges of the voxel (16 bits). Keep them apart, shadowcomp.glsl and heldLighting.glsl rely on it:
     0                                                 Air
     1                                                 Solid block
     2 - 199                                           Light sources, so every light ID returned by GetVoxelIDs must stay in here
@@ -124,8 +280,9 @@
     ITEM_LIGHT_VOXEL_OFFSET + 2..199 (4098 - 4295)    Item light, a light source ID plus the offset
     4296 - 8191                                       unused
     ENTITY_LIGHT_VOXEL_OFFSET + 2..199 (8194 - 8391)  Entity light, a light source ID plus the offset
-    8392 - 32767                                      unused
-    Bit 15 (32768)                                    Colorwheel geometry flag, the ID is stored in the lower 15 bits
+    8392 - 16383                                      unused
+    Bit 14 (16384)                                    voxelStampBit
+    Bit 15 (32768)                                    Colorwheel geometry flag, the ID is stored in the lower 14 bits
     */
     int GetVoxelIDs(int mat) {
         /* These return IDs must be consistent across the following files:
@@ -402,6 +559,18 @@
     }
 
     #if defined SHADOW && defined VERTEX_SHADER
+        // A source behind the player hasn't lit its brick yet, so the light flags alone would skip it as dark
+        void MarkLightSourceBrick(ivec3 storagePos) {
+            ivec3 storageBrick = storagePos >> 3;
+            imageStore(actBrick_img, GetBrickFlagTexel(storageBrick, actLayerLightSource), uvec4(1u));
+        }
+
+        void MarkNonDeterministicLightSource(ivec3 voxelPos) {
+            ivec3 storagePos = VoxelToLightStorage(voxelPos, GetCurrentLightStorageOffset());
+            MarkLightSourceBrick(storagePos);
+            MarkConflictingBrick(storagePos);
+        }
+
         void UpdateVoxelMap(int mat) {
             if (mat == 32000 // Water
                 || mat < 30000 && mat % 2 == 1 // Non-solid terrain
@@ -413,23 +582,18 @@
             vec3 scenePos = transform(shadowModelViewInverse, viewPos);
             vec3 voxelPos = SceneToVoxel(scenePos);
 
-            //#define OPTIMIZATION_ACT_HALF_RATE_VOXELS
-            #ifdef OPTIMIZATION_ACT_HALF_RATE_VOXELS
-                if (int(framemod2) == 0) {
-                    if (scenePos.z > 0.0) return;
-                } else {
-                    if (scenePos.z < 0.0) return;
-                }
-            #endif
-
             if (CheckInsideVoxelVolume(voxelPos)) {
                 int voxelData = GetVoxelIDs(mat);
+                ivec3 storagePos = VoxelToLightStorage(ivec3(voxelPos), GetCurrentLightStorageOffset());
+                if (uint(voxelData - 2) < 198u) MarkLightSourceBrick(storagePos);
 
                 #if defined GBUFFERS_COLORWHEEL || defined SHADOW_COLORWHEEL
                     voxelData = voxelData | 32768;
                 #endif
 
-                imageStore(voxel_img, ivec3(voxelPos), uvec4(voxelData, 0u, 0u, 0u));
+                uint previous = VoxelMapAtomicExchange(ivec3(voxelPos), uint(voxelData));
+                if (previous == 0u) HashVoxelWrite(storagePos, uint(voxelData));
+                else if (previous != uint(voxelData)) MarkConflictingBrick(storagePos);
             }
         }
     #endif
