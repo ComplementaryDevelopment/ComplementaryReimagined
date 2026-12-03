@@ -270,6 +270,7 @@ vec2 lmCoord;
 
 #if COLORED_LIGHTING_INTERNAL > 0
     layout(r32ui) uniform uimage3D voxel_img;
+    writeonly uniform uimage3D actBrick_img;
 
     #ifdef PUDDLE_VOXELIZATION
         writeonly uniform uimage2D puddle_img;
@@ -384,7 +385,8 @@ void main() {
                         if (!isHeldItem) {
                             vec3 voxelPos = SceneToVoxel(position.xyz);
                             if (CheckInsideVoxelVolume(voxelPos)) {
-                                imageAtomicMax(voxel_img, ivec3(voxelPos), uint(lightId) + ITEM_LIGHT_VOXEL_OFFSET);
+                                VoxelMapAtomicMax(ivec3(voxelPos), uint(lightId) + ITEM_LIGHT_VOXEL_OFFSET);
+                                MarkNonDeterministicLightSource(ivec3(voxelPos));
                             }
                         }
                     }
@@ -396,7 +398,8 @@ void main() {
                     if (lightId != 0) {
                         vec3 voxelPos = SceneToVoxel(position.xyz);
                         if (CheckInsideVoxelVolume(voxelPos)) {
-                            imageAtomicMax(voxel_img, ivec3(voxelPos), uint(lightId) + ENTITY_LIGHT_VOXEL_OFFSET);
+                            VoxelMapAtomicMax(ivec3(voxelPos), uint(lightId) + ENTITY_LIGHT_VOXEL_OFFSET);
+                            MarkNonDeterministicLightSource(ivec3(voxelPos));
                         }
                     }
                 }

@@ -157,6 +157,7 @@ uniform vec3 previousCameraPositionFract;
     uniform usampler3D voxel_sampler;
     uniform sampler3D floodfill_sampler;
     uniform sampler3D floodfill_sampler_copy;
+    uniform usampler3D actBrick_sampler;
 #endif
 
 #ifdef PUDDLE_VOXELIZATION
