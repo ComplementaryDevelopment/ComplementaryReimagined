@@ -77,7 +77,8 @@ vec4 getShadedReflection(ivec3 voxelPos, vec3 oldPlayerPos, vec3 playerPos, vec3
 
     float virtualDist   = length(playerPos - oldPlayerPos) + length(oldPlayerPos);
     float textureFactor = length(textureRadVec2 * textureSizeAtlas) * 3.0;
-    float lod = 0.5 * log2(virtualDist * textureFactor / gbufferProjection[0][0] / abs(dot(normal, rayDir)) / viewHeight / REFLECTION_RES);
+    float texelsPerBlock = 2.0 * textureRadVec2.x * textureSizeAtlas.x;
+    float lod = log2(2.0 * virtualDist * texelsPerBlock / (gbufferProjection[1][1] * viewHeight * REFLECTION_RES)) - 0.5 * log2(max(abs(dot(normal, rayDir)), 0.01));
 
     vec4 color = texture2DLod(textureAtlas, textureCoord, lod) * vec4(faceData.glColor, 1.0);
 

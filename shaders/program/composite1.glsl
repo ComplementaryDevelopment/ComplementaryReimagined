@@ -19,12 +19,14 @@ flat in vec3 upVec, sunVec;
 //Pipeline Stuff//
 #define ALLOW_REFRACTION
 #define SMOOTHNESS_AFFECTED_REF_BLUR
+#define ENTITY_LIGHT_SHAFT_BLENDING
 
 #if defined MC_OS_MAC && (defined DISTANT_HORIZONS || defined VOXY)
     // Remove the uses of colortex6 to stay below the 8 sampler limit of macos
     #undef IRIS_FEATURE_FADE_VARIABLE
     #undef ALLOW_REFRACTION
     #undef SMOOTHNESS_AFFECTED_REF_BLUR
+    #undef ENTITY_LIGHT_SHAFT_BLENDING
 #endif
 
 //Common Variables//
@@ -219,7 +221,7 @@ void main() {
     #endif
 
     #if defined LIGHTSHAFTS_ACTIVE || defined COLORED_LIGHT_FOG || defined NETHER_STORM
-        #if DETAIL_QUALITY > 0
+        #if DETAIL_QUALITY > 0 && defined ENTITY_LIGHT_SHAFT_BLENDING
             float entityLinearDepth = texture2D(colortex13, texCoord).r;
             float entityLinearDepthM = entityLinearDepth == 0.0 ? 1000000.0 : pow2(entityLinearDepth) * far;
         #else

@@ -847,11 +847,11 @@
 
     #if WEATHER_TEX_OPACITY == 100
         const float rainTexOpacity = 0.25;
-        const float snowTexOpacity = 0.5;
+        const float snowTexOpacity = 0.75;
     #else
         #define WEATHER_TEX_OPACITY_M 100.0 / WEATHER_TEX_OPACITY
         const float rainTexOpacity = pow(0.25, WEATHER_TEX_OPACITY_M);
-        const float snowTexOpacity = pow(0.5, WEATHER_TEX_OPACITY_M);
+        const float snowTexOpacity = pow(0.75, WEATHER_TEX_OPACITY_M);
     #endif
 
     #ifdef FRAGMENT_SHADER

@@ -207,4 +207,8 @@ uniform float inSoulValley;
 uniform float inWarpedForest;
 uniform float inPaleGarden;
 uniform float inSulfurCaves = 0.0;
-uniform float inIceCaves = 0.0;
+#if MC_VERSION >= 260400
+    uniform float inIceCaves = 0.0;
+#else
+    float inIceCaves = 0.0;
+#endif

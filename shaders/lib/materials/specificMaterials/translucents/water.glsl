@@ -68,19 +68,21 @@
         materialMask = OSIEBCA * 241.0; // Water Refraction
     #endif
 
+    #if WATER_STYLE >= 2
+        vec2 waterPosM = waterPos;
+
+        #if WATER_SIZE_MULT != 100
+            #define WATER_SIZE_MULT_M WATER_SIZE_MULT * 0.01
+            waterPosM *= WATER_SIZE_MULT_M;
+        #endif
+        #define WATER_BUMPINESS_M WATER_BUMPINESS * 0.8
+        waterPosM *= 2.5; wind *= 2.5;
+    #endif
+
     #if !defined PHYSICS_OCEAN_V3 && (WATER_STYLE >= 2 || RAIN_PUDDLES >= 1 && WATER_STYLE == 1 && !defined LOW_QUALITY_WATER_MATERIAL)
         vec3 normalMap = vec3(0.0, 0.0, 1.0);
 
         #if WATER_STYLE >= 2
-            vec2 waterPosM = waterPos;
-
-            #if WATER_SIZE_MULT != 100
-                #define WATER_SIZE_MULT_M WATER_SIZE_MULT * 0.01
-                waterPosM *= WATER_SIZE_MULT_M;
-            #endif
-            #define WATER_BUMPINESS_M WATER_BUMPINESS * 0.8
-            waterPosM *= 2.5; wind *= 2.5;
-
             #if !defined LOW_QUALITY_WATER_MATERIAL && defined GBUFFERS_WATER
                 vec2 parallaxMult = -0.01 * viewVector.xy / viewVector.z;
                 for (int i = 0; i < 4; i++) {
@@ -305,25 +307,26 @@
     #if WATER_STYLE == 3 || WATER_STYLE == 2 && SUN_MOON_STYLE >= 2
         smoothnessG = 1.0;
 
-        #ifndef PHYSICS_OCEAN_V3
-            float WATER_BUMPINESS_M2 = min(WATER_BUMP_MED * WATER_BUMP_SMALL * WATER_BUMPINESS * 0.65, 1.0);
-            vec2 lightNormalP = WATER_BUMPINESS_M2 * (normalMed + 0.5 * normalSmall);
-            vec3 lightNormal = normalize(vec3(lightNormalP, 1.0) * tbnMatrix);
-            highlightMult = dot(lightNormal, lightVec);
-            highlightMult = max0(highlightMult) / max(dot(normal, lightVec), 0.17);
-            highlightMult = pow2(pow2(highlightMult * 1.1));
-
-            #ifdef GBUFFERS_WATER
-                float highlightBlend = min1(sqrt(miplevel) * 0.45);
-            #else
-                float fovScale = gbufferProjection[1][1];
-                float scaleFactor = min1(fovScale * 20.0 / lViewPos);
-                float highlightBlend = 1.0 - scaleFactor;
-            #endif
-            highlightMult = 0.24 * mix(highlightMult, 1.0, highlightBlend);
-        #else
-            highlightMult = 0.24;
+        #ifdef PHYSICS_OCEAN_V3
+            vec2 normalMed = texture2D(gaux4, waterPosM + wind).rg - 0.5;
+            vec2 normalSmall = texture2D(gaux4, waterPosM * 4.0 - 2.0 * wind).rg - 0.5;
         #endif
+
+        float WATER_BUMPINESS_M2 = min(WATER_BUMP_MED * WATER_BUMP_SMALL * WATER_BUMPINESS * 0.65, 1.0);
+        vec2 lightNormalP = WATER_BUMPINESS_M2 * (normalMed + 0.5 * normalSmall);
+        vec3 lightNormal = normalize(vec3(lightNormalP, 1.0) * tbnMatrix);
+        highlightMult = dot(lightNormal, lightVec);
+        highlightMult = max0(highlightMult) / max(dot(normal, lightVec), 0.17);
+        highlightMult = pow2(pow2(highlightMult * 1.1));
+
+        #ifdef GBUFFERS_WATER
+            float highlightBlend = min1(sqrt(miplevel) * 0.45);
+        #else
+            float fovScale = gbufferProjection[1][1];
+            float scaleFactor = min1(fovScale * 20.0 / lViewPos);
+            float highlightBlend = 1.0 - scaleFactor;
+        #endif
+        highlightMult = 0.24 * mix(highlightMult, 1.0, highlightBlend);
     #else
         smoothnessG = 0.5;
 

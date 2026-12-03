@@ -504,7 +504,7 @@ void main() {
         #ifdef END
             if (frameCounter % int(0.06666 / frameTimeSmooth + 0.5) == 0) { // Change speed is not too different above 10 fps
 
-                #if MC_VERSION >= 12106
+                #if MC_VERSION >= 12106 || defined IRIS_ADDITIONS_UNIFORM_HEAVY_FOG
                     bool isEnderDragonDead = !heavyFog;
                 #else
                     vec2 absCamPosXZ = abs(cameraPosition.xz);

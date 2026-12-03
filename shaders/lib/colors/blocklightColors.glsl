@@ -234,7 +234,7 @@ vec4 GetSpecialBlocklightColor(int mat) {
 				if (mat < 92) {
 					if (mat < 89) {
 						if (mat == 86) return vec4(vec3(1.5, 1.5, 0.7) * 0.5, 0.175); // Experience Orb, Bottle o' Enchanting
-						#if defined END && COLORED_LIGHTING_INTERNAL > 200 && MC_VERSION >= 12106
+						#if defined END && COLORED_LIGHTING_INTERNAL > 200 && (MC_VERSION >= 12106 || defined IRIS_ADDITIONS_UNIFORM_HEAVY_FOG)
 							if (mat == 87) return vec4(vec3(1.0, 0.3, 0.8) * (heavyFog ? 50.0 : 5.0), 0.0); // End Crystal that can get bright and foggy
 						#else
 							if (mat == 87) return vec4(vec3(1.0, 0.3, 0.8) * 5.0, 0.0); // End Crystal regular
