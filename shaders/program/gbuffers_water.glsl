@@ -256,10 +256,13 @@ void main() {
 
         fresnelM = (fresnelM * 0.85 + 0.15) * reflectMult;
 
-        vec4 reflection = GetReflection(normalM, viewPos.xyz, nViewPos, playerPos, lViewPos, -1.0,
-                                        depthtex1, dither, skyLightFactor, fresnel,
-                                        smoothnessG, geoNormal, color.rgb, shadowMult, highlightMult);
-        color.rgb = mix(color.rgb, reflection.rgb, fresnelM);
+        vec4 reflection = vec4(0.0);
+        if (fresnelM > 0.0001) {
+            reflection = GetReflection(normalM, viewPos.xyz, nViewPos, playerPos, lViewPos, -1.0,
+                                       depthtex1, dither, skyLightFactor, fresnel,
+                                       smoothnessG, geoNormal, color.rgb, shadowMult, highlightMult);
+            color.rgb = mix(color.rgb, reflection.rgb, fresnelM);
+        }
     #else
         fresnelM = 0.0;
         vec4 reflection = vec4(0.0);

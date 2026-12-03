@@ -12,10 +12,6 @@ flat in vec3 upVec, sunVec;
 
 flat in vec4 glColor;
 
-#ifdef OVERWORLD
-    flat in float vanillaStars;
-#endif
-
 //Pipeline Constants//
 
 //Common Variables//
@@ -61,10 +57,6 @@ void main() {
     vec4 color = vec4(glColor.rgb, 1.0);
 
     #ifdef OVERWORLD
-        if (vanillaStars > 0.5) {
-            discard;
-        }
-
         #if IRIS_VERSION >= 10800 && IRIS_VERSION < 10805
             if (renderStage == MC_RENDER_STAGE_MOON) {
                 discard; // Fixes the vanilla sky gradient causing the sun to disappear
@@ -89,12 +81,16 @@ void main() {
             color.rgb *= moonPhaseInfluence;
         #endif
 
-        vec2 starCoord = GetStarCoord(viewPos.xyz, 0.5);
-        vec3 starColor = GetStars(starCoord, VdotU, VdotS);
-        #ifdef CAVE_FOG
-            starColor *= 1.0 - GetCaveFactor();
+        #if NIGHT_STAR_AMOUNT > 0
+            if (VdotU >= 0.0 && invRainFactor * pow2(pow2(invNoonFactor2)) > 0.0001) {
+                vec2 starCoord = GetStarCoord(viewPos.xyz, 0.5);
+                vec3 starColor = GetStars(starCoord, VdotU, VdotS);
+                #ifdef CAVE_FOG
+                    starColor *= 1.0 - GetCaveFactor();
+                #endif
+                color.rgb += starColor;
+            }
         #endif
-        color.rgb += starColor;
 
         #if SUN_MOON_STYLE >= 2
             float absVdotS = abs(VdotS);
@@ -132,7 +128,7 @@ void main() {
                     float horizonFactor = GetHorizonFactor(-SdotU);
                     sunMoonMixer = max0(sunMoonMixer - 0.25) * 1.33333 * horizonFactor;
 
-                    starCoord = GetStarCoord(viewPos.xyz, 1.0) * 0.5 + 0.617;
+                    vec2 starCoord = GetStarCoord(viewPos.xyz, 1.0) * 0.5 + 0.617;
                     float moonNoise = texture2DLod(noisetex, starCoord, 0.0).g
                                     + texture2DLod(noisetex, starCoord * 2.5, 0.0).g * 0.7
                                     + texture2DLod(noisetex, starCoord * 5.0, 0.0).g * 0.5;
@@ -188,10 +184,6 @@ flat out vec3 upVec, sunVec;
 
 flat out vec4 glColor;
 
-#ifdef OVERWORLD
-    flat out float vanillaStars;
-#endif
-
 //Attributes//
 
 //Common Variables//
@@ -202,21 +194,25 @@ flat out vec4 glColor;
 
 //Program//
 void main() {
-    gl_Position = ftransform();
-
     glColor = gl_Color;
-
-    upVec = normalize(gbufferModelView[1].xyz);
-    sunVec = GetSunVector();
 
     #ifdef OVERWORLD
         #if MC_VERSION >= 11605 && (defined IS_ANGELICA || defined IS_IRIS)
-            vanillaStars = float(renderStage == MC_RENDER_STAGE_STARS);
+            bool isVanillaStars = (renderStage == MC_RENDER_STAGE_STARS);
         #else
             //Vanilla Star Dedection by Builderb0y
-            vanillaStars = float(glColor.r == glColor.g && glColor.g == glColor.b && glColor.r > 0.0 && glColor.r < 0.51);
+            bool isVanillaStars = (glColor.r == glColor.g && glColor.g == glColor.b && glColor.r > 0.0 && glColor.r < 0.51);
         #endif
+        if (isVanillaStars) {
+            gl_Position = vec4(10.0, 10.0, 10.0, 1.0);
+            return;
+        }
     #endif
+
+    gl_Position = ftransform();
+
+    upVec = normalize(gbufferModelView[1].xyz);
+    sunVec = GetSunVector();
 }
 
 #endif
