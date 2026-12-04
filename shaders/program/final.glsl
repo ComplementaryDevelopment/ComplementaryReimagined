@@ -20,7 +20,7 @@ vec2 view = vec2(viewWidth, viewHeight);
     #define OPTIFINE_AF_ERROR
 #endif
 
-#if COLORED_LIGHTING > 0 && defined MC_OS_MAC
+#if COLORED_LIGHTING > 0 && !(MC_GL_VERSION >= 430 || (defined MC_GL_ARB_shader_image_load_store && defined MC_GL_ARB_shader_storage_buffer_object))
     #define APPLE_ACT_ERROR
 #endif
 
