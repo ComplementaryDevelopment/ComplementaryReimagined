@@ -14,7 +14,7 @@ beginTextM(4, vec2(15, 36));
     ));
     printLine();
     printString((
-        _s, _u, _p, _p, _o, _r, _t, _e, _d, _space, _o, _n, _space, _A, _p, _p, _l, _e, _space, _d, _e, _v, _i, _c, _e, _s, _dot
+        _s, _u, _p, _p, _o, _r, _t, _e, _d, _space, _o, _n, _space, _y, _o, _u, _r, _space, _d, _e, _v, _i, _c, _e, _dot
     ));
     printLine();
     printLine();
@@ -38,7 +38,7 @@ beginTextM(2, vec2(30, 175));
     printLine();
     text.fgCol = vec4(vec3(0.65), 1.0);
     printString((
-        _A, _p, _p, _l, _e, _space, _d, _r, _i, _v, _e, _r, _s, _space,
+        _Y, _o, _u, _r, _space, _g, _r, _a, _p, _h, _i, _c, _s, _space, _d, _r, _i, _v, _e, _r, _s, _space,
         _d, _o, _space, _n, _o, _t, _space, _s, _u, _p, _p, _o, _r, _t, _space, _t, _h, _e, _space,
         _f, _u, _n, _c, _t, _i, _o, _n, _a, _l, _i, _t, _y, _space, _t, _h, _a, _t, _space,
         _C, _o, _m, _p, _l, _e, _m, _e, _n, _t, _a, _r, _y, _space

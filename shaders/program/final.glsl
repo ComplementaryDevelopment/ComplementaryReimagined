@@ -21,7 +21,7 @@ vec2 view = vec2(viewWidth, viewHeight);
 #endif
 
 #if COLORED_LIGHTING > 0 && !(MC_GL_VERSION >= 430 || (defined MC_GL_ARB_shader_image_load_store && defined MC_GL_ARB_shader_storage_buffer_object))
-    #define APPLE_ACT_ERROR
+    #define UNSUPPORTED_ACT_ERROR
 #endif
 
 #if COLORED_LIGHTING > 0 && (!defined IS_IRIS || !defined IRIS_FEATURE_CUSTOM_IMAGES)
@@ -134,8 +134,8 @@ void main() {
         #include "/lib/textRendering/error_multiple_lod_mods.glsl"
     #elif defined OPTIFINE_AF_ERROR
         #include "/lib/textRendering/error_optifine_af.glsl"
-    #elif defined APPLE_ACT_ERROR
-        #include "/lib/textRendering/error_apple_act.glsl"
+    #elif defined UNSUPPORTED_ACT_ERROR
+        #include "/lib/textRendering/error_unsupported_act.glsl"
     #elif defined OPTIFINE_ACT_ERROR
         #include "/lib/textRendering/error_optifine_act.glsl"
     #elif defined WSR_MISSING_ACT_ERROR
