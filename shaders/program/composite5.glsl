@@ -107,8 +107,7 @@ void DoBSLColorSaturation(inout vec3 color) {
     vec2 rescale = max(vec2(viewWidth, viewHeight) / vec2(1920.0, 1080.0), vec2(1.0));
     vec3 GetBloomTile(float lod, vec2 coord, vec2 offset) {
         float scale = exp2(lod);
-        vec2 bloomCoord = coord / scale + offset;
-        bloomCoord = clamp(bloomCoord, offset, 1.0 / scale + offset) / rescale;
+        vec2 bloomCoord = (coord / scale + offset) / rescale;
 
         #ifndef BLOOM_SMOOTHING
             vec3 bloom = texture2D(colortex3, bloomCoord).rgb;
@@ -122,6 +121,7 @@ void DoBSLColorSaturation(inout vec3 color) {
     }
 
     void DoBloom(inout vec3 color, vec2 coord, float dither, float lViewPos) {
+        coord = clamp(coord, 0.0, 1.0);
         vec3 blur1 = GetBloomTile(2.0, coord, vec2(0.0      , 0.0   ));
         vec3 blur2 = GetBloomTile(3.0, coord, vec2(0.0      , 0.26  ));
         vec3 blur3 = GetBloomTile(4.0, coord, vec2(0.135    , 0.26  ));
