@@ -62,13 +62,16 @@ vec4 GetVolumetricClouds(int cloudAltitude, float distanceThreshold, inout float
         sampleCount = min(sampleCount, 30); //BFARC
     #endif
 
+    // Shade accepted hits together after rays finish marching at different steps.
+    bool hitCloud = false;
+    float cloudShading, cloudMult, lTracePos, lTracePosXZ;
     for (int i = 0; i < sampleCount; i++) {
         tracePos += traceAdd;
 
         vec3 cloudPlayerPos = tracePos - cameraPos;
-        float lTracePos = length(cloudPlayerPos);
-        float lTracePosXZ = length(cloudPlayerPos.xz);
-        float cloudMult = 1.0;
+        lTracePos = length(cloudPlayerPos);
+        lTracePosXZ = length(cloudPlayerPos.xz);
+        cloudMult = 1.0;
         if (lTracePosXZ > distanceThreshold) break;
         if (lTracePos > lViewPosM) {
             if (skyFade < 0.7) break;
@@ -91,8 +94,8 @@ vec4 GetVolumetricClouds(int cloudAltitude, float distanceThreshold, inout float
                 }
             #endif
 
-            float cloudShading = 1.0 - (higherPlaneAltitude - tracePos.y) / cloudTallness;
-                  cloudShading = pow(max0(cloudShading), 0.8);
+            cloudShading = 1.0 - (higherPlaneAltitude - tracePos.y) / cloudTallness;
+            cloudShading = pow(max0(cloudShading), 0.8);
             float VdotSM1 = max0(sunVisibility > 0.5 ? VdotS : - VdotS);
 
             #if CLOUD_QUALITY >= 2
@@ -119,28 +122,31 @@ vec4 GetVolumetricClouds(int cloudAltitude, float distanceThreshold, inout float
                 cloudShading = VdotSM2 * light * lightMult;
             #endif
 
-            vec3 colorSample = cloudAmbientColor * 0.95 * (1.0 - 0.35 * cloudShading) + cloudLightColor * 0.9 * (0.1 + cloudShading);
-            vec3 cloudSkyColor = GetSky(VdotU, VdotS, dither, isEyeInWater == 0, false);
-            #ifdef ATM_COLOR_MULTS
-                cloudSkyColor *= sqrtAtmColorMult; // C72380KD - Reduced atmColorMult impact on some things
-            #endif
-            float distanceRatio = (distanceThreshold - lTracePosXZ) / distanceThreshold;
-            float cloudFogFactor = pow2(clamp(distanceRatio, 0.0, 1.0)) * 0.707;
-            cloudFogFactor = mix(1.0, cloudFogFactor, skyFadeM);
-            colorSample *= 1.0 - 0.2 * (1.0 - skyFadeM) * max(sunVisibility2, nightFactor);
-            colorSample = mix(cloudSkyColor, colorSample, cloudFogFactor * 0.707);
-            colorSample *= pow2(1.0 - maxBlindnessDarkness);
-
-            float cloudDistanceFactor = clamp(distanceRatio, 0.0, 0.75);
-
-            volumetricClouds.a = sqrt(cloudDistanceFactor * 1.33333) * cloudMult;
-            volumetricClouds.rgb = colorSample;
-
-            cloudLinearDepth = sqrt(lTracePos / renderDistance);
+            hitCloud = true;
             break;
         }
     }
 
+    if (!hitCloud) return vec4(0.0);
+
+    vec3 colorSample = cloudAmbientColor * 0.95 * (1.0 - 0.35 * cloudShading) + cloudLightColor * 0.9 * (0.1 + cloudShading);
+    vec3 cloudSkyColor = GetSky(VdotU, VdotS, dither, isEyeInWater == 0, false);
+    #ifdef ATM_COLOR_MULTS
+        cloudSkyColor *= sqrtAtmColorMult; // C72380KD - Reduced atmColorMult impact on some things
+    #endif
+    float distanceRatio = (distanceThreshold - lTracePosXZ) / distanceThreshold;
+    float cloudFogFactor = pow2(clamp(distanceRatio, 0.0, 1.0)) * 0.707;
+    cloudFogFactor = mix(1.0, cloudFogFactor, skyFadeM);
+    colorSample *= 1.0 - 0.2 * (1.0 - skyFadeM) * max(sunVisibility2, nightFactor);
+    colorSample = mix(cloudSkyColor, colorSample, cloudFogFactor * 0.707);
+    colorSample *= pow2(1.0 - maxBlindnessDarkness);
+
+    float cloudDistanceFactor = clamp(distanceRatio, 0.0, 0.75);
+
+    volumetricClouds.a = sqrt(cloudDistanceFactor * 1.33333) * cloudMult;
+    volumetricClouds.rgb = colorSample;
+
+    cloudLinearDepth = sqrt(lTracePos / renderDistance);
     volumetricClouds.a *= 0.5 + 0.5 * skyFadeM;
 
     return volumetricClouds;
