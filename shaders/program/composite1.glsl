@@ -143,26 +143,8 @@ void main() {
 
     #if defined PBR_REFLECTIONS || WATER_REFLECT_QUALITY > 0 && WORLD_SPACE_REFLECTIONS_INTERNAL > 0
         if (z0 < 1.0) {
-            vec4 compositeReflection = texture2D(colortex7, texCoord);
-
-            // Partial fix for half resolution WSR-only reflections having a lot of sky gaps
-            #if WORLD_SPACE_REF_MODE == 1
-                if (REFLECTION_RES < 0.6) {
-                    vec2 refOffsets[4] = vec2[4](
-                        vec2( 1.0, 1.0),
-                        vec2(-1.0, 1.0),
-                        vec2( 1.0,-1.0),
-                        vec2(-1.0,-1.0)
-                    );
-
-                    for (int i = 0; i < 4; i++) {
-                        vec4 compositeRefSample = texture2D(colortex7, texCoord + refOffsets[i] * 1.5 / view);
-                        if (compositeRefSample.a > compositeReflection.a * 1.01) compositeReflection = compositeRefSample;
-                    }
-                }
-            #endif
-
-            float fresnelM = pow2(texture2D(colortex4, texCoord).a); // including attenuation through fog and clouds
+            vec4 normalAndStrength = texture2D(colortex4, texCoord);
+            float fresnelM = pow2(normalAndStrength.a); // including attenuation through fog and clouds
 
             #if defined DISTANT_HORIZONS || defined VOXY
                 fresnelM *= 1.0 - smoothstep(0.8, 1.05, lViewPos / far);
@@ -172,7 +154,7 @@ void main() {
                 if (z0 == z1 || z0 <= 0.56) { // Solids
                     #ifdef PBR_REFLECTIONS
                         if (fresnelM > 0.00001) {
-                            compositeReflection = sampleBlurFilteredReflection(compositeReflection, nViewPos, dither, z0);
+                            vec4 compositeReflection = sampleBlurFilteredReflection(normalAndStrength.rgb, nViewPos, dither, z0);
 
                             compositeReflection.rgb = max(compositeReflection.rgb, vec3(0.0)); // We seem to have some negative values for some reason
 
@@ -186,6 +168,25 @@ void main() {
                 }
                 #if WORLD_SPACE_REFLECTIONS_INTERNAL > 0
                     else { // Translucents
+                        vec4 compositeReflection = texture2DLod(colortex7, texCoord, 0.0);
+
+                        // Partial fix for half resolution WSR-only reflections having a lot of sky gaps
+                        #if WORLD_SPACE_REF_MODE == 1
+                            if (REFLECTION_RES < 0.6) {
+                                vec2 refOffsets[4] = vec2[4](
+                                    vec2( 1.0, 1.0),
+                                    vec2(-1.0, 1.0),
+                                    vec2( 1.0,-1.0),
+                                    vec2(-1.0,-1.0)
+                                );
+
+                                for (int i = 0; i < 4; i++) {
+                                    vec4 compositeRefSample = texture2DLod(colortex7, texCoord + refOffsets[i] * 1.5 / view, 0.0);
+                                    if (compositeRefSample.a > compositeReflection.a * 1.01) compositeReflection = compositeRefSample;
+                                }
+                            }
+                        #endif
+
                         vec4 ssrReflection = texture2D(colortex8, texCoordM);
                         color = max(color - ssrReflection.rgb, vec3(0.0));
 
