@@ -23,10 +23,10 @@ void FXAA311(inout vec3 color) {
     vec2 view = 1.0 / vec2(viewWidth, viewHeight);
 
     float lumaCenter = GetLuminance(color);
-    float lumaDown  = GetLuminance(texelFetch(colortex3, texelCoord + ivec2( 0, -1), 0).rgb);
-    float lumaUp    = GetLuminance(texelFetch(colortex3, texelCoord + ivec2( 0,  1), 0).rgb);
-    float lumaLeft  = GetLuminance(texelFetch(colortex3, texelCoord + ivec2(-1,  0), 0).rgb);
-    float lumaRight = GetLuminance(texelFetch(colortex3, texelCoord + ivec2( 1,  0), 0).rgb);
+    float lumaDown  = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2( 0, -1)).rgb);
+    float lumaUp    = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2( 0,  1)).rgb);
+    float lumaLeft  = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2(-1,  0)).rgb);
+    float lumaRight = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2( 1,  0)).rgb);
 
     float lumaMin = min(lumaCenter, min(min(lumaDown, lumaUp), min(lumaLeft, lumaRight)));
     float lumaMax = max(lumaCenter, max(max(lumaDown, lumaUp), max(lumaLeft, lumaRight)));
