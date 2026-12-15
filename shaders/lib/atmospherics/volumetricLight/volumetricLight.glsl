@@ -183,7 +183,7 @@ vec4 GetVolumetricLight(inout float vlFactor, vec3 translucentMult, float lViewP
     float activeThreshold = min(qualityThreshold, maxDistance);
     int totalSamples = (rayEnd <= qualityThreshold) ? nearSamples : (nearSamples + farSamples);
 
-    float lastWeight = smoothstep1(pow(lastDistance / maxDistance, fogCurve));
+    float lastWeight = 0.0; // lastDistance starts at 0 and fogCurve > 0 on every path, so the pow/smoothstep term is 0
 // ============================== End of Step 2 ============================== //
 
 // ============================== Step 3: Execute Volumetric Tracing ============================== //
