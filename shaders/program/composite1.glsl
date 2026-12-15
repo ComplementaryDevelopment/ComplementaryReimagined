@@ -105,6 +105,7 @@ void main() {
     vec3 color = texelFetch(colortex0, texelCoord, 0).rgb;
     float z0 = texelFetch(depthtex0, texelCoord, 0).r;
     float z1 = texelFetch(depthtex1, texelCoord, 0).r;
+    float z0Orig = z0; // viewPos below is built from this depth; DoRefraction may rewrite z0/z1
 
     vec4 screenPos = vec4(texCoord, z0, 1.0);
     vec4 viewPos = gbufferProjectionInverse * (screenPos * 2.0 - 1.0);
@@ -203,7 +204,7 @@ void main() {
 
     vec4 viewPos1;
     float lViewPos1;
-    if (z1 == z0) {
+    if (z1 == z0Orig) {
         viewPos1 = viewPos;
         lViewPos1 = length(viewPos.xyz);
     } else {
