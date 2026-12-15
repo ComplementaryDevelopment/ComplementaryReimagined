@@ -201,10 +201,17 @@ void main() {
         }
     #endif
 
-    vec4 screenPos1 = vec4(texCoord, z1, 1.0);
-    vec4 viewPos1 = gbufferProjectionInverse * (screenPos1 * 2.0 - 1.0);
-    viewPos1 /= viewPos1.w;
-    float lViewPos1 = length(viewPos1.xyz);
+    vec4 viewPos1;
+    float lViewPos1;
+    if (z1 == z0) {
+        viewPos1 = viewPos;
+        lViewPos1 = length(viewPos.xyz);
+    } else {
+        vec4 screenPos1 = vec4(texCoord, z1, 1.0);
+        viewPos1 = gbufferProjectionInverse * (screenPos1 * 2.0 - 1.0);
+        viewPos1 /= viewPos1.w;
+        lViewPos1 = length(viewPos1.xyz);
+    }
 
     float z1lod = 1.0;
     #if defined DISTANT_HORIZONS || defined VOXY
