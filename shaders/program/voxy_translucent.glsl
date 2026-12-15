@@ -170,7 +170,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
 
     #include "/lib/materials/materialHandling/translucentMaterials.glsl"
 
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, dither,
+    DoLighting(color, shadowMult, playerPos, viewPos, nViewPos, lViewPos, geoNormal, normalM, dither,
                worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, false,
                false, subsurfaceMode, smoothnessG, highlightMult, emission);
 

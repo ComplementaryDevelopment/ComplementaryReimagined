@@ -152,7 +152,7 @@ void main() {
         }
     #endif
 
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, dither,
+    DoLighting(color, shadowMult, playerPos, viewPos, normalize(viewPos), lViewPos, geoNormal, normalM, dither,
                worldGeoNormal, lmCoordM, noSmoothLighting, false, true,
                false, 0, 0.0, 1.0, emission);
 
