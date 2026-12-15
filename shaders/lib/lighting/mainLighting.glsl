@@ -480,7 +480,7 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
             float lxFactor = (sunVisibility2 * 0.4 + (0.6 - 0.6 * invNoonFactor2)) * (6.0 - 5.0 * rainFactor);
             lxFactor *= lightmapY2 + lightmapY2 * 2.0 * pow2(shadowMultFloat);
             lxFactor = max0(lxFactor - emission * 1000000.0);
-            blockLighting *= pow(lightmapXM / 60.0 + 0.001, 0.09 * lxFactor);
+            if (lxFactor > 0.0) blockLighting *= pow(lightmapXM / 60.0 + 0.001, 0.09 * lxFactor);
 
             // Less light in the distance / more light closer to the camera during rain or night to simulate thicker fog
             float rainLF = 0.1 * rainFactor;
