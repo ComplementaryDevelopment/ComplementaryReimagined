@@ -72,9 +72,12 @@
     #include "/lib/atmospherics/fog/caveFactor.glsl"
 
     void DoCaveFog(inout vec4 color, float lViewPos) {
-        float fog = GetCaveFactor() * (0.9 - 0.9 * exp(- lViewPos * 0.015));
+        float caveFactor = GetCaveFactor();
+        if (caveFactor > 0.0) {
+            float fog = caveFactor * (0.9 - 0.9 * exp(- lViewPos * 0.015));
 
-        color = mix(color, vec4(caveFogColor, 0.0), fog);
+            color = mix(color, vec4(caveFogColor, 0.0), fog);
+        }
     }
 #endif
 
