@@ -30,7 +30,10 @@ vec2 view = vec2(viewWidth, viewHeight);
 //Common Functions//
 void LinearToRGB(inout vec3 color) {
     const vec3 k = vec3(0.055);
-    color = mix((vec3(1.0) + k) * pow(color, vec3(1.0 / 2.4)) - k, 12.92 * color, lessThan(color, vec3(0.0031308)));
+    if (min(min(color.r, color.g), color.b) >= 0.0031308)
+        color = (vec3(1.0) + k) * pow(color, vec3(1.0 / 2.4)) - k;
+    else
+        color = mix((vec3(1.0) + k) * pow(color, vec3(1.0 / 2.4)) - k, 12.92 * color, lessThan(color, vec3(0.0031308)));
 }
 
 void DoCompTonemap(inout vec3 color) {
@@ -67,8 +70,10 @@ void DoCompTonemap(inout vec3 color) {
     const float darkLiftStart = 0.1;
     const float darkLiftMix = 0.75;
     float darkLift = smoothstep(darkLiftStart, 0.0, initialLuminance);
-    vec3 smoothColor = pow(color, vec3(1.0 / 2.2));
-    colorOut = mix(colorOut, smoothColor, darkLift * darkLiftMix * max0(0.55 - abs(1.05 - TM_CONTRAST)) / 0.55);
+    if (darkLift > 0.0) {
+        vec3 smoothColor = pow(color, vec3(1.0 / 2.2));
+        colorOut = mix(colorOut, smoothColor, darkLift * darkLiftMix * max0(0.55 - abs(1.05 - TM_CONTRAST)) / 0.55);
+    }
 
     // Path to White
     const float wpInputCurveStart = 0.0;
@@ -189,9 +194,13 @@ void main() {
         float lViewPos = 0.0;
     #endif
 
-    float dither = texture2DLod(noisetex, texCoord * view / 128.0, 0.0).b;
-    #ifdef TAA
-        dither = fract(dither + goldenRatio * mod(float(frameCounter), 3600.0));
+    #if LENSFLARE_MODE > 0 && defined OVERWORLD
+        float dither = texture2DLod(noisetex, texCoord * view / 128.0, 0.0).b;
+        #ifdef TAA
+            dither = fract(dither + goldenRatio * mod(float(frameCounter), 3600.0));
+        #endif
+    #else
+        float dither = 0.0;
     #endif
 
     #ifdef BLOOM_FOG
