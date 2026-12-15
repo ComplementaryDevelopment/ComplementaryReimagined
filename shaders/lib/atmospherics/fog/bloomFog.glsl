@@ -15,8 +15,6 @@ const float waterBloomAdd  = 14.0;
 
 float GetBloomFog(float lViewPos) {
     #ifdef OVERWORLD
-        float bloomFog = pow2(pow2(1.0 - exp(-lViewPos * (0.02 + 0.04 * float(isEyeInWater == 1)))));
-
         float bloomFogMult;
         if (isEyeInWater != 1) {
             bloomFogMult = (rainFactor2 * rainBloomAdd + nightBloomAdd * (1.0 - sunFactor)) * eyeBrightnessM;
@@ -26,6 +24,12 @@ float GetBloomFog(float lViewPos) {
         } else {
             bloomFogMult = waterBloomAdd;
         }
+
+        bloomFogMult *= BLOOM_STRENGTH * 8.33333;
+        if (bloomFogMult == 0.0) return 1.0;
+
+        float bloomFog = pow2(pow2(1.0 - exp(-lViewPos * (0.02 + 0.04 * float(isEyeInWater == 1)))));
+        return 1.0 + bloomFog * bloomFogMult;
     #elif defined NETHER
         float farM = min(renderDistance, NETHER_VIEW_LIMIT); // consistency9023HFUE85JG
         float bloomFog = lViewPos / clamp(farM, 96.0, 512.0);
