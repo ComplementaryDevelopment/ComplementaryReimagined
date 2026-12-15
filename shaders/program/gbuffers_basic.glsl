@@ -38,6 +38,7 @@ float shadowTime = shadowTimeVar2 * shadowTimeVar2;
 
 //Includes//
 #include "/lib/util/spaceConversion.glsl"
+flat in float noonFactor20;
 #include "/lib/lighting/mainLighting.glsl"
 
 #ifdef TAA
@@ -117,6 +118,7 @@ void main() {
 
 //////////Vertex Shader//////////Vertex Shader//////////Vertex Shader//////////
 #ifdef VERTEX_SHADER
+flat out float noonFactor20;
 
 flat out vec2 lmCoord;
 
@@ -138,6 +140,7 @@ flat out vec4 glColor;
 
 //Program//
 void main() {
+    noonFactor20 = pow(noonFactor, 20.0);
     #ifndef GBUFFERS_LINE
         gl_Position = ftransform();
     #else

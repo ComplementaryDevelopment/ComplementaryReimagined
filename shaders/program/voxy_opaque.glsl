@@ -75,6 +75,7 @@ void DoFoliageColorTweaks(inout vec3 color, inout vec3 shadowMult, inout float s
 #endif
 
 #define GBUFFERS_TERRAIN
+float noonFactor20 = pow(noonFactor, 20.0);
     #include "/lib/lighting/mainLighting.glsl"
 #undef GBUFFERS_TERRAIN
 
