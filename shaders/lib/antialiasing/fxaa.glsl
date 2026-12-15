@@ -172,13 +172,15 @@ void FXAA311(inout vec3 color) {
 
             float z0 = texelFetch(depthtex0, texelCoord, 0).r;
             float z1 = texelFetch(depthtex1, texelCoord, 0).r;
+            float z0Linear = GetLinearDepth(z0);
+            float z1Linear = GetLinearDepth(z1);
             bool edge = false;
             for (int i = 0; i < 8; i++) {
                 ivec2 texelCoordM = texelCoord + neighbourhoodOffsets[i];
 
                 float z0Check = texelFetch(depthtex0, texelCoordM, 0).r;
                 float z1Check = texelFetch(depthtex1, texelCoordM, 0).r;
-                if (max(abs(GetLinearDepth(z0Check) - GetLinearDepth(z0)), abs(GetLinearDepth(z1Check) - GetLinearDepth(z1))) > 0.09) {
+                if (max(abs(GetLinearDepth(z0Check) - z0Linear), abs(GetLinearDepth(z1Check) - z1Linear)) > 0.09) {
                     edge = true;
                     break;
                 }
