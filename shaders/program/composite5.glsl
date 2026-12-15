@@ -62,7 +62,8 @@ void DoCompTonemap(inout vec3 color) {
     vec3 b = (-midInA + HM1) / (HM2 * midOut);
     vec3 c = (hdrMaxAD * midInA - HM1 * midInAD) / (HM2 * midOut);
 
-    vec3 colorOut = pow(color, a) / (pow(color, a_d) * b + c);
+    vec3 colorPowA = pow(color, a); // d is 1.0, so a_d == a and both pow calls were identical
+    vec3 colorOut = colorPowA / (colorPowA * b + c);
 
     LinearToRGB(colorOut);
 
