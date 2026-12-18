@@ -63,6 +63,7 @@ float shadowTime = shadowTimeVar2 * shadowTimeVar2;
 //Includes//
 #include "/lib/util/spaceConversion.glsl"
 #include "/lib/util/dither.glsl"
+flat in float noonFactor20;
 #include "/lib/lighting/mainLighting.glsl"
 
 #ifdef TAA
@@ -161,7 +162,7 @@ void main() {
         CoatTextures(color.rgb, noiseFactor, playerPos, false);
     #endif
 
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, 0.5,
+    DoLighting(color, shadowMult, playerPos, viewPos, nViewPos, lViewPos, geoNormal, normalM, 0.5,
                worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, false,
                false, 0, smoothnessG, highlightMult, emission);
 
@@ -218,6 +219,7 @@ void main() {
 
 //////////Vertex Shader//////////Vertex Shader//////////Vertex Shader//////////
 #ifdef VERTEX_SHADER
+flat out float noonFactor20;
 
 out vec2 texCoord;
 out vec2 lmCoord;
@@ -262,6 +264,7 @@ out vec4 glColor;
 
 //Program//
 void main() {
+    noonFactor20 = pow(noonFactor, 20.0);
     gl_Position = ftransform();
     #ifdef TAA
         gl_Position.xy = TAAJitter(gl_Position.xy, gl_Position.w);

@@ -1,6 +1,4 @@
-vec4 sampleBlurFilteredReflection(vec4 centerCol, vec3 nViewPos, float dither, float z0) {
-    vec4 texture4 = texture2D(colortex4, texCoord);
-
+vec4 sampleBlurFilteredReflection(vec3 centerNormal, vec3 nViewPos, float dither, float z0) {
     const float spatialFactor = 2.5; // higher = smoother in space
     const float spatialFactorM = 2.0 * spatialFactor * spatialFactor;
 
@@ -17,7 +15,7 @@ vec4 sampleBlurFilteredReflection(vec4 centerCol, vec3 nViewPos, float dither, f
     #ifdef REFLECTION_BLUR_DEPTH_CHECK
         float linearZ0 = GetLinearDepth(z0);
 
-        vec3 normalM = mat3(gbufferModelView) * texture4.rgb;
+        vec3 normalM = mat3(gbufferModelView) * centerNormal;
         float fresnel = clamp(1.0 + dot(normalM, nViewPos), 0.0, 1.0);
         float blurDepthCheckThreshold = (2.0 + pow2(pow2(fresnel)) * 35.0) / far;
     #endif
@@ -27,21 +25,21 @@ vec4 sampleBlurFilteredReflection(vec4 centerCol, vec3 nViewPos, float dither, f
         for (int dx = -k; dx <= k; dx++) {
             vec2 offset = vec2(float(dx), float(dy)) * texelSize;
             vec2 sampleCoord = texCoord + offset;
-            vec4 sampleCol = texture2D(colortex7, sampleCoord);
 
-            // Skip step if normals are too different
+            // Check geometry in one branch before fetching the reflection color.
             vec4 texture1Sample = texture2D(colortex1, sampleCoord);
-            if (length(texture4.rgb - texture1Sample.rgb) > 0.1 + 0.075 * dither) continue;
-
-            // Skip if depth is too different (costs performance for a tiny fix)
+            bool rejectSample = length(centerNormal - texture1Sample.rgb) > 0.1 + 0.075 * dither;
             #ifdef REFLECTION_BLUR_DEPTH_CHECK
-                if (abs(GetLinearDepth(texture2D(depthtex0, sampleCoord).r) - linearZ0) > blurDepthCheckThreshold) continue;
+                float sampleDepth = GetLinearDepth(texture2D(depthtex0, sampleCoord).r);
+                rejectSample = rejectSample || abs(sampleDepth - linearZ0) > blurDepthCheckThreshold;
             #endif
+            if (rejectSample) continue;
 
             // Spatial weight (gaussian)
             float spatialDist2 = float(dx*dx + dy*dy);
             float weight = exp(-spatialDist2 / spatialFactorM);
 
+            vec4 sampleCol = texture2DLod(colortex7, sampleCoord, 0.0);
             sum  += sampleCol * weight;
             weightSum += weight;
         }

@@ -108,13 +108,13 @@ void NeighbourhoodClamping(vec3 color, inout vec3 tempColor, float z0, float z1,
 
     int cc = 2;
     ivec2 texelCoordM1 = clamp(texelCoord, ivec2(cc), ivec2(view) - cc); // Fixes screen edges
+    float z0Linear = GetLinearDepth(z0);
+    float z1Linear = GetLinearDepth(z1);
     for (int i = 0; i < 8; i++) {
         ivec2 texelCoordM2 = texelCoordM1 + neighbourhoodOffsets[i];
 
         float z0CheckLinear = GetLinearDepth(texelFetch(depthtex0, texelCoordM2, 0).r);
         float z1CheckLinear = GetLinearDepth(texelFetch(depthtex1, texelCoordM2, 0).r);
-        float z0Linear = GetLinearDepth(z0);
-        float z1Linear = GetLinearDepth(z1);
         if (max(abs(z0CheckLinear - z0Linear), abs(z1CheckLinear - z1Linear)) > 0.09) {
             edge = regularEdge;
 

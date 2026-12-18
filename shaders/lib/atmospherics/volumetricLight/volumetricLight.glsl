@@ -176,10 +176,14 @@ vec4 GetVolumetricLight(inout float vlFactor, vec3 translucentMult, float lViewP
         float smokePower = pow2(1.0 - rayEnd / maxDistance);
     #endif
 
+    #if DETAIL_QUALITY > 0
+        // Through glass, keep samples up to and including both depth boundaries.
+        float entityCutoff = max(lViewPos0, entityLinearDepthM);
+    #endif
     float activeThreshold = min(qualityThreshold, maxDistance);
     int totalSamples = (rayEnd <= qualityThreshold) ? nearSamples : (nearSamples + farSamples);
 
-    float lastWeight = smoothstep1(pow(lastDistance / maxDistance, fogCurve));
+    float lastWeight = 0.0; // lastDistance starts at 0 and fogCurve > 0 on every path, so the pow/smoothstep term is 0
 // ============================== End of Step 2 ============================== //
 
 // ============================== Step 3: Execute Volumetric Tracing ============================== //
@@ -194,6 +198,9 @@ vec4 GetVolumetricLight(inout float vlFactor, vec3 translucentMult, float lViewP
             scenePos = gbufferModelViewInverse[3].xyz + rayDirection * nextDistance;
 
             if (nextDistance >= rayEnd) break;
+            #if DETAIL_QUALITY > 0
+                if (nextDistance > entityCutoff) break;
+            #endif
 
             // Shadow Sampling
             localDensity = vec3(1.0);
@@ -247,6 +254,10 @@ vec4 GetVolumetricLight(inout float vlFactor, vec3 translucentMult, float lViewP
                 #endif
             }
 
+            #if DETAIL_QUALITY > 0
+                if (nextDistance > entityCutoff) break;
+            #endif
+
             #ifdef OVERWORLD
                 localDensity = vec3(eyeBrightnessM);
             #elif defined END
@@ -273,9 +284,6 @@ vec4 GetVolumetricLight(inout float vlFactor, vec3 translucentMult, float lViewP
 
         // Result Coloring
         if (nextDistance > lViewPos0) {
-            #if DETAIL_QUALITY > 0
-                if (nextDistance > entityLinearDepthM) break; // fixes entities looking transparent behind glass
-            #endif
             stepResult.rgb *= translucentMult;
         }
         #ifdef END

@@ -139,6 +139,7 @@ void DoOceanBlockTweaks(inout float smoothnessD) {
 
 //Includes//
 #include "/lib/util/spaceConversion.glsl"
+flat in float noonFactor20;
 #include "/lib/lighting/mainLighting.glsl"
 #include "/lib/util/dither.glsl"
 
@@ -329,7 +330,7 @@ void main() {
         emission *= fog;
     #endif
 
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, dither,
+    DoLighting(color, shadowMult, playerPos, viewPos, nViewPos, lViewPos, geoNormal, normalM, dither,
                worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, noVanillaAO,
                centerShadowBias, subsurfaceMode, smoothnessG, highlightMult, emission);
 
@@ -387,6 +388,7 @@ void main() {
 
 //////////Vertex Shader//////////Vertex Shader//////////Vertex Shader//////////
 #ifdef VERTEX_SHADER
+flat out float noonFactor20;
 
 flat out int mat;
 
@@ -447,6 +449,7 @@ vec4 glColor = vec4(1.0);
 
 //Program//
 void main() {
+    noonFactor20 = pow(noonFactor, 20.0);
     texCoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     lmCoord  = GetLightMapCoordinates();
 

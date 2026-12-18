@@ -63,6 +63,7 @@ float shadowTime = shadowTimeVar2 * shadowTimeVar2;
 
 //Includes//
 #include "/lib/util/spaceConversion.glsl"
+flat in float noonFactor20;
 #include "/lib/lighting/mainLighting.glsl"
 
 #if defined GENERATED_NORMALS || defined COATED_TEXTURES
@@ -151,7 +152,7 @@ void main() {
             }
         #endif
 
-        DoLighting(color, shadowMult, playerPos, viewPos, 0.0, geoNormal, normalM, 0.5,
+        DoLighting(color, shadowMult, playerPos, viewPos, normalize(viewPos), 0.0, geoNormal, normalM, 0.5,
                    worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, noVanillaAO,
                    false, 0, smoothnessG, highlightMult, emission);
 
@@ -190,6 +191,7 @@ void main() {
 
 //////////Vertex Shader//////////Vertex Shader//////////Vertex Shader//////////
 #ifdef VERTEX_SHADER
+flat out float noonFactor20;
 
 out vec2 texCoord;
 out vec2 lmCoord;
@@ -232,6 +234,7 @@ out vec4 glColor;
 
 //Program//
 void main() {
+    noonFactor20 = pow(noonFactor, 20.0);
     gl_Position = ftransform();
 
     texCoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;

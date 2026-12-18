@@ -75,6 +75,7 @@ void DoFoliageColorTweaks(inout vec3 color, inout vec3 shadowMult, inout float s
 #endif
 
 #define GBUFFERS_TERRAIN
+float noonFactor20 = pow(noonFactor, 20.0);
     #include "/lib/lighting/mainLighting.glsl"
 #undef GBUFFERS_TERRAIN
 
@@ -149,7 +150,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
                      playerPos, lmCoord, snowFactor, snowMinNdotU, NdotU, subsurfaceMode);
     #endif
 
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, dither,
+    DoLighting(color, shadowMult, playerPos, viewPos, nViewPos, lViewPos, geoNormal, normalM, dither,
                worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, noVanillaAO,
                centerShadowBias, subsurfaceMode, smoothnessG, highlightMult, emission);
 

@@ -42,9 +42,10 @@ vec3 BloomTile(float lod, vec2 offset, vec2 scaledCoord, float tileWeight) {
     float scale = exp2(lod);
     vec2 scaledCoordMinusOffset = scaledCoord - offset;
     vec2 coord = scaledCoordMinusOffset * scale;
-    float padding = 0.5 + 0.005 * scale;
+    // Keep a two-texel border for bilinear reads and adjacent fragment quads.
+    vec2 padding = 0.5 + min(vec2(0.005), 2.0 * rescale / view) * scale;
 
-    if (abs(coord.x - 0.5) < padding && abs(coord.y - 0.5) < padding) {
+    if (abs(coord.x - 0.5) < padding.x && abs(coord.y - 0.5) < padding.y) {
         for (int i = -3; i <= 3; i++) {
             for (int j = -3; j <= 3; j++) {
                 float wg = weight[i + 3] * weight[j + 3];

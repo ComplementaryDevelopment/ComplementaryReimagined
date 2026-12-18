@@ -83,6 +83,7 @@ float GetLinearDepth(float depth) {
 //Includes//
 #include "/lib/util/dither.glsl"
 #include "/lib/util/spaceConversion.glsl"
+flat in float noonFactor20;
 #include "/lib/lighting/mainLighting.glsl"
 #include "/lib/atmospherics/fog/mainFog.glsl"
 #include "/lib/materials/materialMethods/translucentTweaks.glsl"
@@ -240,7 +241,7 @@ void main() {
     translucentMult.rgb = mix(translucentMult.rgb, vec3(1.0), min1(pow2(pow2(lViewPos / far))));
 
     // Lighting
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, dither,
+    DoLighting(color, shadowMult, playerPos, viewPos, nViewPos, lViewPos, geoNormal, normalM, dither,
                worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, false,
                false, subsurfaceMode, smoothnessG, highlightMult, emission);
 
@@ -313,6 +314,7 @@ void main() {
 
 //////////Vertex Shader//////////Vertex Shader//////////Vertex Shader//////////
 #ifdef VERTEX_SHADER
+flat out float noonFactor20;
 
 flat out int mat;
 
@@ -373,6 +375,7 @@ attribute vec4 at_tangent;
 
 //Program//
 void main() {
+    noonFactor20 = pow(noonFactor, 20.0);
     vec4 glVertexM = gl_Vertex;
 
     #ifdef PHYSICS_OCEAN_V3

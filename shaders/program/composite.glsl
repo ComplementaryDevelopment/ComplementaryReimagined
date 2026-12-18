@@ -147,13 +147,16 @@ void main() {
             noiseMult *= pow2(1.0 - smoothnessD);
 
             vec2 roughCoord = gl_FragCoord.xy / 128.0;
-            vec3 roughNoise = vec3(
-                texture2DLod(noisetex, roughCoord, 0.0).r,
-                texture2DLod(noisetex, roughCoord + 0.09375, 0.0).r,
-                texture2DLod(noisetex, roughCoord + 0.1875, 0.0).r
-            );
-            roughNoise = fract(roughNoise + vec3(dither, dither * goldenRatio, dither * pow2(goldenRatio)));
-            roughNoise = noiseMult * (roughNoise - vec3(0.5));
+            vec3 roughNoise = vec3(0.0);
+            if (noiseMult > 0.0) {
+                vec3 roughNoiseSample = vec3(
+                    texture2DLod(noisetex, roughCoord, 0.0).r,
+                    texture2DLod(noisetex, roughCoord + 0.09375, 0.0).r,
+                    texture2DLod(noisetex, roughCoord + 0.1875, 0.0).r
+                );
+                roughNoiseSample = fract(roughNoiseSample + vec3(dither, dither * goldenRatio, dither * pow2(goldenRatio)));
+                roughNoise = noiseMult * (roughNoiseSample - vec3(0.5));
+            }
 
             vec3 refNormal = normalM + roughNoise;
 

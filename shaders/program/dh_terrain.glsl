@@ -55,6 +55,7 @@ mat4 gbufferProjectionInverse = dhProjectionInverse;
 #endif
 
 #define GBUFFERS_TERRAIN
+flat in float noonFactor20;
     #include "/lib/lighting/mainLighting.glsl"
 #undef GBUFFERS_TERRAIN
 
@@ -128,7 +129,7 @@ void main() {
         color.rgb *= pow(noiseTexture, 0.6 * noiseFactor);
     #endif
 
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, 0.5,
+    DoLighting(color, shadowMult, playerPos, viewPos, nViewPos, lViewPos, geoNormal, normalM, 0.5,
                worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, noVanillaAO,
                centerShadowBias, subsurfaceMode, smoothnessG, highlightMult, emission);
 
@@ -140,6 +141,7 @@ void main() {
 
 //////////Vertex Shader//////////Vertex Shader//////////Vertex Shader//////////
 #ifdef VERTEX_SHADER
+flat out float noonFactor20;
 
 flat out int mat;
 
@@ -164,6 +166,7 @@ out vec4 glColor;
 
 //Program//
 void main() {
+    noonFactor20 = pow(noonFactor, 20.0);
     vec4 position = gbufferModelViewInverse * gl_ModelViewMatrix * gl_Vertex;
 
     gl_Position = dhProjection * gbufferModelView * position;

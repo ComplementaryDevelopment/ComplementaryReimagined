@@ -91,7 +91,6 @@ vec4 GetReflection(inout vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerP
             #endif
 
             int sr = 0;
-            float dist = 0.0;
             vec3 refPos = vec3(0.0);
             vec3 rfragpos = vec3(0.0);
             float err = 9999999.0;
@@ -119,8 +118,6 @@ vec4 GetReflection(inout vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerP
                         #endif
                     }
                 #endif
-
-                dist = length(start - rfragpos);
 
                 err = length(viewPosRT - rfragpos);
                 if (err * 0.33333 < length(vector)) {
@@ -180,6 +177,7 @@ vec4 GetReflection(inout vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerP
                 reflection.a = border;
 
                 if (reflection.a > 0.001) {
+                    float dist = length(start - rfragpos);
                     vec2 edgeFactor = pow2(pow2(pow2(cdist)));
                     #if WORLD_SPACE_REFLECTIONS_INTERNAL == -1
                         refPos.y += (dither - 0.5) * (0.05 * (edgeFactor.x + edgeFactor.y));

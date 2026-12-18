@@ -56,6 +56,7 @@ mat4 gbufferProjectionInverse = dhProjectionInverse;
 //Includes//
 #include "/lib/util/dither.glsl"
 #include "/lib/util/spaceConversion.glsl"
+flat in float noonFactor20;
 #include "/lib/lighting/mainLighting.glsl"
 #include "/lib/atmospherics/fog/mainFog.glsl"
 
@@ -145,7 +146,7 @@ void main() {
     float lengthCylinder = max(length(playerPos.xz), abs(playerPos.y) * 2.0);
     color.a *= smoothstep(far * 0.4, far * 0.6, lengthCylinder);
 
-    DoLighting(color, shadowMult, playerPos, viewPos, lViewPos, geoNormal, normalM, 0.5,
+    DoLighting(color, shadowMult, playerPos, viewPos, nViewPos, lViewPos, geoNormal, normalM, 0.5,
                worldGeoNormal, lmCoordM, noSmoothLighting, noDirectionalShading, noVanillaAO,
                centerShadowBias, subsurfaceMode, smoothnessG, highlightMult, emission);
 
@@ -183,6 +184,7 @@ void main() {
 
 //////////Vertex Shader//////////Vertex Shader//////////Vertex Shader//////////
 #ifdef VERTEX_SHADER
+flat out float noonFactor20;
 
 flat out int mat;
 
@@ -209,6 +211,7 @@ attribute vec4 at_tangent;
 
 //Program//
 void main() {
+    noonFactor20 = pow(noonFactor, 20.0);
     vec4 position = gbufferModelViewInverse * gl_ModelViewMatrix * gl_Vertex;
 
     gl_Position = dhProjection * gbufferModelView * position;
