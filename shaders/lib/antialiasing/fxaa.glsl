@@ -23,10 +23,10 @@ void FXAA311(inout vec3 color) {
     vec2 view = 1.0 / vec2(viewWidth, viewHeight);
 
     float lumaCenter = GetLuminance(color);
-    float lumaDown  = GetLuminance(texelFetch(colortex3, texelCoord + ivec2( 0, -1), 0).rgb);
-    float lumaUp    = GetLuminance(texelFetch(colortex3, texelCoord + ivec2( 0,  1), 0).rgb);
-    float lumaLeft  = GetLuminance(texelFetch(colortex3, texelCoord + ivec2(-1,  0), 0).rgb);
-    float lumaRight = GetLuminance(texelFetch(colortex3, texelCoord + ivec2( 1,  0), 0).rgb);
+    float lumaDown  = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2( 0, -1)).rgb);
+    float lumaUp    = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2( 0,  1)).rgb);
+    float lumaLeft  = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2(-1,  0)).rgb);
+    float lumaRight = GetLuminance(texelFetchOffset(colortex3, texelCoord, 0, ivec2( 1,  0)).rgb);
 
     float lumaMin = min(lumaCenter, min(min(lumaDown, lumaUp), min(lumaLeft, lumaRight)));
     float lumaMax = max(lumaCenter, max(max(lumaDown, lumaUp), max(lumaLeft, lumaRight)));
@@ -34,6 +34,39 @@ void FXAA311(inout vec3 color) {
     float lumaRange = lumaMax - lumaMin;
 
     if (lumaRange > max(edgeThresholdMin, lumaMax * edgeThresholdMax)) {
+        #define FXAA_STRENGTH_SKIP 1.0 - FXAA_STRENGTH * 0.01
+
+        #if FXAA_TAA_INTERACTION > 0
+            // Less FXAA when moving
+            float skipFXAA = min(
+                20.0 * length(cameraPosition - previousCameraPosition),
+                FXAA_TAA_INTERACTION * 0.1
+            );
+
+            // Depth and history can only reduce the motion term to zero.
+            if (skipFXAA > 0.0) {
+                vec3 history = texelFetch(colortex2, texelCoord, 0).rgb;
+                float z0 = GetLinearDepth(texelFetch(depthtex0, texelCoord, 0).r);
+                float z1 = GetLinearDepth(texelFetch(depthtex1, texelCoord, 0).r);
+                bool darkHistory = dot(history, vec3(1.0)) < 0.01;
+                for (int i = 0; i < 8; i++) {
+                    ivec2 pos = texelCoord + neighbourhoodOffsets[i];
+                    float z0Check = GetLinearDepth(texelFetch(depthtex0, pos, 0).r);
+                    float z1Check = GetLinearDepth(texelFetch(depthtex1, pos, 0).r);
+                    if (darkHistory || max(abs(z0Check - z0), abs(z1Check - z1)) > 0.09) {
+                        skipFXAA = 0.0;
+                        break;
+                    }
+                }
+            }
+
+            skipFXAA = mix(skipFXAA, 1.0, FXAA_STRENGTH_SKIP);
+            // Keep the original color only after checking both motion overrides.
+            if (skipFXAA == 1.0) return;
+        #else
+            float skipFXAA = FXAA_STRENGTH_SKIP;
+        #endif
+
         float lumaDownLeft  = GetLuminance(texelFetch(colortex3, texelCoord + ivec2(-1, -1), 0).rgb);
         float lumaUpRight   = GetLuminance(texelFetch(colortex3, texelCoord + ivec2( 1,  1), 0).rgb);
         float lumaUpLeft    = GetLuminance(texelFetch(colortex3, texelCoord + ivec2(-1,  1), 0).rgb);
@@ -86,8 +119,9 @@ void FXAA311(inout vec3 color) {
 
         vec2 uv1 = currentUv - offset;
         vec2 uv2 = currentUv + offset;
-        float lumaEnd1 = GetLuminance(texture2D(colortex3, uv1).rgb);
-        float lumaEnd2 = GetLuminance(texture2D(colortex3, uv2).rgb);
+        // colortex3 has no mip chain. Avoid implicit derivatives after divergent exits.
+        float lumaEnd1 = GetLuminance(texture2DLod(colortex3, uv1, 0.0).rgb);
+        float lumaEnd2 = GetLuminance(texture2DLod(colortex3, uv2, 0.0).rgb);
         lumaEnd1 -= lumaLocalAverage;
         lumaEnd2 -= lumaLocalAverage;
 
@@ -105,11 +139,11 @@ void FXAA311(inout vec3 color) {
         if (!reachedBoth) {
             for (int i = 2; i < iterations; i++) {
                 if (!reached1) {
-                    lumaEnd1 = GetLuminance(texture2D(colortex3, uv1).rgb);
+                    lumaEnd1 = GetLuminance(texture2DLod(colortex3, uv1, 0.0).rgb);
                     lumaEnd1 = lumaEnd1 - lumaLocalAverage;
                 }
                 if (!reached2) {
-                    lumaEnd2 = GetLuminance(texture2D(colortex3, uv2).rgb);
+                    lumaEnd2 = GetLuminance(texture2DLod(colortex3, uv2, 0.0).rgb);
                     lumaEnd2 = lumaEnd2 - lumaLocalAverage;
                 }
 
@@ -159,40 +193,7 @@ void FXAA311(inout vec3 color) {
             finalUv.x += finalOffset * stepLength;
         }
 
-        vec3 newColor = texture2D(colortex3, finalUv).rgb;
-
-        #define FXAA_STRENGTH_SKIP 1.0 - FXAA_STRENGTH * 0.01
-
-        #if FXAA_TAA_INTERACTION > 0
-            // Less FXAA when moving
-            float skipFXAA = min(
-                20.0 * length(cameraPosition - previousCameraPosition),
-                FXAA_TAA_INTERACTION * 0.1
-            );
-
-            float z0 = texelFetch(depthtex0, texelCoord, 0).r;
-            float z1 = texelFetch(depthtex1, texelCoord, 0).r;
-            float z0Linear = GetLinearDepth(z0);
-            float z1Linear = GetLinearDepth(z1);
-            bool edge = false;
-            for (int i = 0; i < 8; i++) {
-                ivec2 texelCoordM = texelCoord + neighbourhoodOffsets[i];
-
-                float z0Check = texelFetch(depthtex0, texelCoordM, 0).r;
-                float z1Check = texelFetch(depthtex1, texelCoordM, 0).r;
-                if (max(abs(GetLinearDepth(z0Check) - z0Linear), abs(GetLinearDepth(z1Check) - z1Linear)) > 0.09) {
-                    edge = true;
-                    break;
-                }
-            }
-            if (edge) skipFXAA = 0.0;
-
-            if (dot(texelFetch(colortex2, texelCoord, 0).rgb, vec3(1.0)) < 0.01) skipFXAA = 0.0;
-
-            skipFXAA = mix(skipFXAA, 1.0, FXAA_STRENGTH_SKIP);
-        #else
-            float skipFXAA = FXAA_STRENGTH_SKIP;
-        #endif
+        vec3 newColor = texture2DLod(colortex3, finalUv, 0.0).rgb;
 
         color = mix(newColor, color, skipFXAA);
 
