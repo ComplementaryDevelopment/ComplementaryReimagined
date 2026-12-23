@@ -137,6 +137,8 @@ float GetLinearDepth(float depth, float far, float near) {
 
                 if (materialMaskInt != 253) // Reduced Edge TAA (Leaves)
                     tracePos -= nViewPos * 1.5; // Tweak to imitate shadow bias
+            #else
+                tracePos -= nViewPos * 1.5; // Tweak to imitate shadow bias
             #endif
 
             vec4 clipPos = projection * vec4(tracePos.xyz, 1.0);
