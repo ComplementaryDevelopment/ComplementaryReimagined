@@ -22,7 +22,7 @@ float GetLinearDepth(float depth) {
 }
 
 //Includes//
-#ifdef TAA
+#if defined TAA && !defined RESOWOLUTION_TEMPORAL
     #include "/lib/antialiasing/taa.glsl"
 #endif
 
@@ -33,7 +33,7 @@ void main() {
     vec3 temp = vec3(0.0);
     float z1 = 0.0;
 
-    #ifdef TAA
+    #if defined TAA && !defined RESOWOLUTION_TEMPORAL
         z1 = texelFetch(depthtex1, texelCoord, 0).r;
         DoTAA(color, temp, z1);
     #endif
